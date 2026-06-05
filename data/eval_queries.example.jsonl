@@ -1,0 +1,10 @@
+{"query": "What role did [person] hold at [company] and what did they build there?", "relevant_titles": ["resume_filename_stem"]}
+{"query": "What projects involved LLMs or RAG pipelines?", "relevant_titles": ["resume_filename_stem"]}
+{"query": "What are [person]'s core technical skills?", "relevant_titles": ["resume_filename_stem"]}
+{"query": "What were [person]'s key accomplishments in FY25?", "relevant_titles": ["self_eval_fy25_filename_stem"]}
+{"query": "What agentic AI work was done in FY26?", "relevant_titles": ["self_eval_fy26_filename_stem"]}
+{"query": "How do sequence models implement associative memory?", "relevant_titles": ["paper_filename_stem"]}
+{"query": "What is the main finding of [paper title]?", "relevant_titles": ["paper_filename_stem"]}
+{"query": "How does GenAI affect organizational knowledge management?", "relevant_titles": ["paper_filename_stem"]}
+{"query": "Why is observability important in enterprise software?", "relevant_titles": ["article_filename_stem"]}
+{"query": "How should companies implement real-time personalization?", "relevant_titles": ["article_filename_stem"]}

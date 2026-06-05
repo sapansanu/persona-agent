@@ -1,0 +1,40 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Secrets
+.env
+
+# ── Personal data (never commit) ─────────────────────────────────────────────
+# Raw source documents — keep the empty dirs (so users know where to drop files),
+# ignore everything inside them.
+data/papers/*
+!data/papers/.gitkeep
+data/articles/*
+!data/articles/.gitkeep
+data/resume/*
+!data/resume/.gitkeep
+
+# Parsed markdown (generated from source documents)
+data/parsed/
+
+# Generated indexes and state
+data/chroma/
+data/memory.db
+
+# Your labeled eval queries (contain personal details)
+# Use data/eval_queries.example.jsonl as a template instead
+data/eval_queries.jsonl
+
+# Private debugging log — internal notes, not for publication
+NOTES_DEBUG.md
+
+# macOS
+.DS_Store
