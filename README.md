@@ -410,6 +410,35 @@ code is exercised by the eval suite instead.
 
 ---
 
+## Observability (production)
+
+With `LANGCHAIN_TRACING_V2=true` set, every graph run is traced to LangSmith
+automatically — each node, prompt, completion, token count, latency, and cost.
+
+The retrieval stages aren't LangChain calls (raw BGE / BM25 / cross-encoder), so
+they'd be a gap in the trace. They're wrapped with `@traceable` in `retriever.py`
+to surface as spans, giving a complete per-request breakdown:
+
+```
+ask_personal_knowledge
+├─ contextualize · classify · grade · rewrite · generate   (LLM nodes, auto-traced)
+└─ retrieve
+   ├─ embed-query · dense-search · bm25-search · cross-encoder-rerank
+```
+
+`@traceable` is a no-op when tracing is off, so it adds zero local overhead.
+
+**What to watch in production:** p50/p95 latency per node (bottleneck is usually
+`generate` or `cross-encoder-rerank`), cost per request (Haiku routing vs Sonnet
+generation), CRAG rewrite rate (spikes = retrieval regression), and answer-quality
+drift — push the faithfulness judge as an online score via
+`Client().create_feedback(run_id, key="faithfulness", score=...)`.
+
+Same instrumentation works with **Langfuse** (swap the callback handler) if you
+need self-hosting / data residency — traces then stay in your own infra.
+
+---
+
 ## Eval Framework
 
 The eval harness (`src/persona_agent/eval.py`) measures three things:

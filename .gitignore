@@ -27,7 +27,7 @@ data/parsed/
 
 # Generated indexes and state
 data/chroma/
-data/memory.db
+data/memory.db*
 
 # Your labeled eval queries (contain personal details)
 # Use data/eval_queries.example.jsonl as a template instead

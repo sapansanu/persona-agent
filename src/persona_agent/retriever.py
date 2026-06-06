@@ -47,10 +47,18 @@ RUN
 """
 import time
 
+from langsmith import traceable
+
 from persona_agent import bm25_index as bm25
 from persona_agent import vectorstore
 from persona_agent.embedder import embed_query
 from persona_agent.reranker import load_model as load_ce_model, rerank
+
+# @traceable is a no-op unless tracing is enabled (LANGCHAIN_TRACING_V2=true),
+# so these decorators add observability in production without touching behaviour
+# locally. They surface the non-LangChain retrieval stages (embedding, BM25,
+# cross-encoder) as spans inside the graph trace — otherwise the trace shows a
+# gap where retrieval happens, since these steps don't go through LangChain.
 
 RRF_K = 60
 CANDIDATE_POOL = 20   # how many each retriever returns before fusion
@@ -86,6 +94,7 @@ def build() -> dict:
     }
 
 
+@traceable(run_type="retriever", name="retrieve")
 def retrieve(
     components: dict,
     query: str,
@@ -106,14 +115,9 @@ def retrieve(
     favour of articles. By filtering the candidate pool first, the CE only sees
     resume chunks — it has to pick the best among them and the bias is gone.
     """
-    query_embedding = embed_query(query)
-
-    dense_results = vectorstore.query(
-        components["collection"], query_embedding,
-        top_k=CANDIDATE_POOL, where=source_filter,
-    )
-    bm25_all     = bm25.search(components["bm25_index"], components["chunks"], query, top_k=CANDIDATE_POOL * 3)
-    bm25_results = _apply_source_filter(bm25_all, source_filter, top_k=CANDIDATE_POOL)
+    query_embedding = _embed(query)
+    dense_results   = _dense_search(components, query_embedding, source_filter)
+    bm25_results    = _bm25_search(components, query, source_filter)
 
     candidates = _rrf_fuse(dense_results, bm25_results)
     # Rerank ALL candidates, then keep the top_k CONTENT chunks. Summary chunks
@@ -123,9 +127,38 @@ def retrieve(
     # dense/BM25), the summary has done its job. Letting summaries occupy final
     # top_k slots wastes budget — they are stripped before generation anyway, and
     # here they were crowding out the actual answer chunk (e.g. resume EDUCATION).
-    reranked = rerank(components["ce_model"], query, candidates, top_k=len(candidates))
+    reranked = _rerank(components, query, candidates)
     content  = [c for c in reranked if c["heading"] != "__summary__"][:top_k]
     return _expand_to_section(content, components["chunks"])
+
+
+# ── Traced retrieval stages ───────────────────────────────────────────────────
+# Thin wrappers so each non-LangChain step shows up as its own span. Kept here
+# (not scattered across embedder/vectorstore/reranker) so the modules stay pure
+# and all observability lives in one place.
+
+@traceable(name="embed-query")
+def _embed(query: str) -> list[float]:
+    return embed_query(query)
+
+
+@traceable(run_type="retriever", name="dense-search")
+def _dense_search(components: dict, query_embedding: list[float], source_filter: dict | None) -> list[dict]:
+    return vectorstore.query(
+        components["collection"], query_embedding,
+        top_k=CANDIDATE_POOL, where=source_filter,
+    )
+
+
+@traceable(run_type="retriever", name="bm25-search")
+def _bm25_search(components: dict, query: str, source_filter: dict | None) -> list[dict]:
+    bm25_all = bm25.search(components["bm25_index"], components["chunks"], query, top_k=CANDIDATE_POOL * 3)
+    return _apply_source_filter(bm25_all, source_filter, top_k=CANDIDATE_POOL)
+
+
+@traceable(name="cross-encoder-rerank")
+def _rerank(components: dict, query: str, candidates: list[dict]) -> list[dict]:
+    return rerank(components["ce_model"], query, candidates, top_k=len(candidates))
 
 
 # ── Private helpers ───────────────────────────────────────────────────────────
